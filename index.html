@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Design Playground</title>
   <link rel="stylesheet" href="tokens.css">
+  <script>
+    // Apply the saved theme before the page paints, so it never flashes light.
+    try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
+  </script>
   <style>
     * { box-sizing: border-box; margin: 0; }
     body {
@@ -14,7 +18,7 @@
       padding: var(--space-6) var(--space-4);
       -webkit-font-smoothing: antialiased;
     }
-    main { max-width: 960px; margin: 0 auto; display: grid; gap: var(--space-6); }
+    main { max-width: var(--content-width); margin: 0 auto; display: grid; gap: var(--space-6); }
     .eyebrow { font-size: var(--text-xs); letter-spacing: .12em; text-transform: uppercase; color: var(--color-muted); margin-bottom: var(--space-3); }
     h1 { font-size: var(--text-3xl); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; }
     .lede { font-size: var(--text-lg); color: var(--color-muted); margin-top: var(--space-3); max-width: 40ch; line-height: 1.4; }
@@ -34,12 +38,30 @@
     .card p { font-size: var(--text-md); color: var(--color-muted); line-height: 1.5; margin-bottom: var(--space-4); }
     .btn { display: inline-block; background: var(--color-accent); color: #fff; font-size: var(--text-md); font-weight: 500; padding: var(--space-2) var(--space-4); border-radius: 999px; text-decoration: none; }
     footer { font-size: var(--text-sm); color: var(--color-muted); }
+
+    /* The switch card's padding; the top row uses it too, so its height matches the card and both share one vertical middle. */
+    :root { --toggle-pad: var(--space-3); }
+    @media (max-width: 600px) { :root { --toggle-pad: var(--space-2); } }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); min-height: calc(var(--space-4) + 2 * var(--toggle-pad)); }
+    .topbar .eyebrow { margin-bottom: 0; }
+    .theme-toggle { position: fixed; top: var(--space-6); right: max(var(--space-4), calc((100% - var(--content-width)) / 2)); z-index: 10; display: inline-flex; align-items: center; gap: var(--space-2); background: var(--color-surface); border: 0; border-radius: var(--radius-sm); box-shadow: var(--shadow); padding: var(--toggle-pad); font: inherit; font-size: var(--text-sm); color: var(--color-muted); cursor: pointer; }
+    .theme-toggle .track { position: relative; width: var(--space-5); height: var(--space-4); border-radius: 999px; background: var(--color-line); transition: background .2s; }
+    .theme-toggle .thumb { position: absolute; top: calc(var(--space-1) / 2); left: calc(var(--space-1) / 2); width: calc(var(--space-4) - var(--space-1)); height: calc(var(--space-4) - var(--space-1)); border-radius: 50%; background: var(--color-surface); box-shadow: var(--shadow); transition: transform .2s; }
+    .theme-toggle[aria-checked="true"] .track { background: var(--color-accent); }
+    .theme-toggle[aria-checked="true"] .thumb { transform: translateX(var(--space-3)); }
+    .theme-toggle:focus-visible { outline: 2px solid var(--color-accent); outline-offset: var(--space-1); border-radius: var(--radius-sm); }
   </style>
 </head>
 <body>
 <main>
   <header>
-    <p class="eyebrow">Design Playground · v1</p>
+    <div class="topbar">
+      <p class="eyebrow">Beatrice's Design Playground · v1</p>
+      <button class="theme-toggle" id="theme-toggle" type="button" role="switch" aria-checked="false">
+        <span class="track"><span class="thumb"></span></span>
+        <span>Dark mode</span>
+      </button>
+    </div>
     <h1>Your tokens,<br>live on a page.</h1>
     <p class="lede">Every colour, size and radius here comes from <code>tokens.css</code>. Change a token, refresh, done.</p>
   </header>
@@ -67,12 +89,29 @@
 </main>
 
 <script>
-  const css = getComputedStyle(document.documentElement);
+  const root = document.documentElement;
   const colours = ["bg","surface","ink","muted","line","accent","accent-2","accent-3"];
-  document.getElementById("swatches").innerHTML = colours.map(c => {
-    const v = css.getPropertyValue(`--color-${c}`).trim();
-    return `<div class="swatch"><div class="chip" style="background:var(--color-${c})"></div><p>${c}</p><code>${v}</code></div>`;
-  }).join("");
+  function renderSwatches() {
+    const css = getComputedStyle(root);
+    document.getElementById("swatches").innerHTML = colours.map(c => {
+      const v = css.getPropertyValue(`--color-${c}`).trim();
+      return `<div class="swatch"><div class="chip" style="background:var(--color-${c})"></div><p>${c}</p><code>${v}</code></div>`;
+    }).join("");
+  }
+  renderSwatches();
+
+  // Light / dark switch: flips data-theme on <html>, which swaps the colour tokens in tokens.css.
+  const toggle = document.getElementById("theme-toggle");
+  toggle.setAttribute("aria-checked", root.dataset.theme === "dark");
+  toggle.addEventListener("click", () => {
+    const dark = root.dataset.theme !== "dark";
+    if (dark) root.dataset.theme = "dark"; else delete root.dataset.theme;
+    toggle.setAttribute("aria-checked", dark);
+    try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch (e) {}
+    renderSwatches();
+  });
+
+  const css = getComputedStyle(root);
 
   const sizes = ["3xl","2xl","xl","lg","md","sm","xs"];
   document.getElementById("scale").innerHTML = sizes.map(s => {
